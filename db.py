@@ -11,6 +11,8 @@ from config import cfg
 IS_PG = False
 _url = None
 _lock = threading.Lock()
+_pg_pool = None
+_pool_lock = threading.Lock()
 
 SCHEMA_VERSION = 1
 
@@ -82,23 +84,36 @@ _DDL = [
 
 def init(url=None):
     """DB manzilini o'rnatadi (test uchun qayta chaqirish mumkin)."""
-    global IS_PG, _url
+    global IS_PG, _url, _pg_pool
     url = url or cfg.database_url
     if url.startswith("postgres://"):
         url = "postgresql://" + url[len("postgres://"):]
+    if _pg_pool is not None:
+        with _pool_lock:
+            if _pg_pool is not None:
+                _pg_pool.closeall()
+                _pg_pool = None
     IS_PG = url.startswith("postgresql")
     _url = url
 
 
 def _connect():
     if IS_PG:
-        import psycopg2
-        import psycopg2.extras
-        return psycopg2.connect(
-            _url,
-            cursor_factory=psycopg2.extras.RealDictCursor,
-            connect_timeout=15,
-        )
+        global _pg_pool
+        from psycopg2.pool import ThreadedConnectionPool
+        with _pool_lock:
+            if _pg_pool is None:
+                import psycopg2.extras
+                _pg_pool = ThreadedConnectionPool(
+                    1, 8, _url,
+                    cursor_factory=psycopg2.extras.RealDictCursor,
+                    connect_timeout=8,
+                    keepalives=1,
+                    keepalives_idle=30,
+                    keepalives_interval=10,
+                    keepalives_count=3,
+                )
+            return _pg_pool.getconn()
 
     path = _url.replace("sqlite:///", "", 1) if _url.startswith("sqlite:///") else _url
     if not path:
@@ -151,6 +166,13 @@ class Tx:
         return cur.fetchone()["id"]
 
 
+def _release(conn):
+    if IS_PG and _pg_pool is not None:
+        _pg_pool.putconn(conn, close=bool(conn.closed))
+    else:
+        conn.close()
+
+
 @contextlib.contextmanager
 def tx():
     conn = _connect()
@@ -161,7 +183,7 @@ def tx():
         conn.rollback()
         raise
     finally:
-        conn.close()
+        _release(conn)
 
 
 def q(sql, args=()):
