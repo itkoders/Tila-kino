@@ -182,9 +182,7 @@ def create_app():
         q = (request.args.get("q") or "").strip()[:80]
         kind = request.args.get("kind") if request.args.get("kind") in ("movie", "series") else None
         if q:
-            items, total = sv.search_catalog(q, 0, 20)
-            if kind:
-                items = [m for m in items if m["kind"] == kind]
+            items, total = sv.search_catalog(q, 0, 20, kind=kind)
         else:
             items, total = sv.list_catalog(kind, 0, 20)
         return render_template("index.html", items=items, total=total, q=q, kind=kind, bot=cfg.bot_username)
