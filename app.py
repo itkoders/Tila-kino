@@ -2,9 +2,11 @@
 """Flask ilova: Telegram webhook, health, to'lov callbacki, cron va sayt (companion website).
 Gunicorn:  gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4"""
 import hmac
+import json
 import logging
 import os
 import threading
+import time
 
 from flask import Flask, Response, abort, jsonify, render_template, request
 
@@ -20,6 +22,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 log = logging.getLogger("tilakino.app")
 
 VIDEO_EXT = (".mp4", ".webm", ".ogg", ".mov")
+_CUSTOM_EMOJI_FILES = {}
+_CUSTOM_EMOJI_LOCK = threading.Lock()
 
 
 def fetch_poster(file_id):  # testlarda almashtiriladi
@@ -71,6 +75,14 @@ def create_app():
     app = Flask(__name__, template_folder=os.path.dirname(os.path.abspath(__file__)))
     app.config["JSON_AS_ASCII"] = False
     state = {"db_ok": init_database()}
+    if state["db_ok"]:
+        try:
+            saved_map = sv.get_setting("custom_emoji_map")
+            if saved_map:
+                cfg.custom_emoji_map.update({str(k): str(v) for k, v in json.loads(saved_map).items()
+                                             if str(k) and str(v).isdigit()})
+        except (ValueError, TypeError):
+            log.warning("DB custom emoji sozlamasi xato")
 
     @app.after_request
     def headers(resp):
@@ -247,12 +259,20 @@ def create_app():
     def custom_emoji_file(emoji_id):
         if not emoji_id.isdigit() or emoji_id not in cfg.custom_emoji_map.values() or cfg.problems():
             abort(404)
+        now = time.time()
+        with _CUSTOM_EMOJI_LOCK:
+            cached = _CUSTOM_EMOJI_FILES.get(emoji_id)
+            if cached and now - cached[0] < 3600:
+                data, ctype = cached[1], cached[2]
+                return Response(data, mimetype=ctype, headers={"Cache-Control": "public, max-age=86400"})
         try:
             stickers = tg.call("getCustomEmojiStickers", custom_emoji_ids=[emoji_id])
             if not stickers:
                 abort(404)
             info = tg.get_file(stickers[0]["file_id"])
             data, ctype = tg.download_file(info["file_path"])
+            with _CUSTOM_EMOJI_LOCK:
+                _CUSTOM_EMOJI_FILES[emoji_id] = (now, data, ctype)
             return Response(data, mimetype=ctype, headers={"Cache-Control": "public, max-age=86400"})
         except Exception:
             log.exception("custom emoji fayli olinmadi")

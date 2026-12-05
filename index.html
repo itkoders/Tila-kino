@@ -128,29 +128,42 @@ header{position:sticky;top:0;z-index:20;background:#080b14df;border-bottom:1px s
     const icons=await response.json();
     const entries=Object.entries(icons||{}).sort((a,b)=>b[0].length-a[0].length);
     if(!entries.length)return;
-    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-    const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-    for(const node of nodes){
-      const value=node.nodeValue;if(!value||!entries.some(([token])=>value.includes(token)))continue;
-      const fragment=document.createDocumentFragment();let rest=value;
-      while(rest){
-        let found=null,index=rest.length;
-        for(const entry of entries){const i=rest.indexOf(entry[0]);if(i>=0&&i<index){found=entry;index=i;}}
-        if(!found){fragment.append(document.createTextNode(rest));break;}
-        if(index)fragment.append(document.createTextNode(rest.slice(0,index)));
-        const [token,asset]=found;
-        if(asset.format==='video'){
-          const video=document.createElement('video');video.className='premium-emoji-video';video.src=asset.url;
-          video.autoplay=true;video.loop=true;video.muted=true;video.playsInline=true;video.setAttribute('aria-label',token);
-          fragment.append(video);
-        }else{
-          const img=document.createElement('img');img.className='premium-emoji';img.src=asset.url;img.alt=token;img.loading='lazy';
-          fragment.append(img);
+    const apply=root=>{
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{
+        acceptNode(node){
+          const parent=node.parentElement;
+          if(!parent||parent.closest('script,style,textarea,input,option,.premium-emoji,.premium-emoji-video'))return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
         }
-        rest=rest.slice(index+token.length);
+      });
+      const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
+      for(const node of nodes){
+        const value=node.nodeValue;if(!value||!entries.some(([token])=>value.includes(token)))continue;
+        const fragment=document.createDocumentFragment();let rest=value;
+        while(rest){
+          let found=null,index=rest.length;
+          for(const entry of entries){const i=rest.indexOf(entry[0]);if(i>=0&&i<index){found=entry;index=i;}}
+          if(!found){fragment.append(document.createTextNode(rest));break;}
+          if(index)fragment.append(document.createTextNode(rest.slice(0,index)));
+          const [token,asset]=found;
+          if(asset.format==='video'){
+            const video=document.createElement('video');video.className='premium-emoji-video';video.src=asset.url;
+            video.autoplay=true;video.loop=true;video.muted=true;video.playsInline=true;video.setAttribute('aria-label',token);
+            fragment.append(video);
+          }else{
+            const img=document.createElement('img');img.className='premium-emoji';img.src=asset.url;img.alt=token;img.loading='lazy';
+            fragment.append(img);
+          }
+          rest=rest.slice(index+token.length);
+        }
+        node.parentNode?.replaceChild(fragment,node);
       }
-      node.parentNode?.replaceChild(fragment,node);
-    }
+    };
+    apply(document.body);
+    const observer=new MutationObserver(records=>{
+      for(const record of records)for(const node of record.addedNodes)if(node.nodeType===Node.ELEMENT_NODE||node.nodeType===Node.TEXT_NODE)apply(node);
+    });
+    observer.observe(document.body,{childList:true,subtree:true});
   }catch(_){}
 })();
 </script>

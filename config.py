@@ -23,7 +23,7 @@ class Settings:
         self.database_url = _g("DATABASE_URL", "sqlite:///tilakino.db")
         self.cron_secret = _g("CRON_SECRET")
         self.payment_secret = _g("PAYMENT_CALLBACK_SECRET")
-        self.animations = _g("ANIMATIONS", "1") not in ("0", "false", "no")
+        self.animations = _g("ANIMATIONS", "0") not in ("0", "false", "no")
         self.welcome_gif_file_id = _g("WELCOME_GIF_FILE_ID")
         # JSON: {"🎬":"custom_emoji_id", ...}; empty map keeps normal emoji.
         try:

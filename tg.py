@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import time
+import threading
 
 import requests
 
@@ -11,6 +12,17 @@ from config import cfg
 
 log = logging.getLogger("tilakino.tg")
 sleep = time.sleep
+_sessions = threading.local()
+
+
+def _session():
+    session = getattr(_sessions, 'value', None)
+    if session is None:
+        session = requests.Session()
+        adapter = requests.adapters.HTTPAdapter(pool_connections=4, pool_maxsize=8, max_retries=0)
+        session.mount('https://', adapter)
+        _sessions.value = session
+    return session
 
 
 class TgError(Exception):
@@ -25,8 +37,8 @@ class TgError(Exception):
         return self.code == 403
 
 
-def _post(url, data, timeout=20):  # testlarda almashtiriladi
-    return requests.post(url, data=data, timeout=timeout)
+def _post(url, data, timeout=(4, 12)):  # testlarda almashtiriladi
+    return _session().post(url, data=data, timeout=timeout)
 
 
 def call(method, _retry=True, **params):
@@ -134,6 +146,6 @@ def get_file(file_id):
 
 
 def download_file(path):
-    r = requests.get(f"https://api.telegram.org/file/bot{cfg.token}/{path}", timeout=20)
+    r = _session().get(f"https://api.telegram.org/file/bot{cfg.token}/{path}", timeout=(4, 15))
     r.raise_for_status()
     return r.content, r.headers.get("Content-Type", "application/octet-stream")
