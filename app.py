@@ -219,6 +219,45 @@ def create_app():
             return jsonify({"error": "not found"}), 404
         return jsonify(public_movie(m))
 
+    @app.get("/api/custom-emojis")
+    def api_custom_emojis():
+        """Mini App uchun sozlangan Telegram custom emoji fayllari."""
+        if not cfg.custom_emoji_map or cfg.problems():
+            return jsonify({})
+        ids = list(dict.fromkeys(cfg.custom_emoji_map.values()))
+        try:
+            stickers = tg.call("getCustomEmojiStickers", custom_emoji_ids=ids)
+            by_id = {s.get("custom_emoji_id"): s for s in stickers if s.get("custom_emoji_id")}
+            result = {}
+            for symbol, emoji_id in cfg.custom_emoji_map.items():
+                sticker = by_id.get(emoji_id)
+                if not sticker:
+                    continue
+                fmt = sticker.get("format", "static")
+                # Brauzer WebP va WebM ni bevosita ko'rsata oladi.
+                if fmt not in ("static", "video"):
+                    continue
+                result[symbol] = {"url": f"/custom-emoji/{emoji_id}", "format": fmt}
+            return jsonify(result), 200, {"Cache-Control": "public, max-age=300"}
+        except Exception as exc:
+            log.warning("custom emoji ro'yxati olinmadi: %s", type(exc).__name__)
+            return jsonify({})
+
+    @app.get("/custom-emoji/<emoji_id>")
+    def custom_emoji_file(emoji_id):
+        if not emoji_id.isdigit() or emoji_id not in cfg.custom_emoji_map.values() or cfg.problems():
+            abort(404)
+        try:
+            stickers = tg.call("getCustomEmojiStickers", custom_emoji_ids=[emoji_id])
+            if not stickers:
+                abort(404)
+            info = tg.get_file(stickers[0]["file_id"])
+            data, ctype = tg.download_file(info["file_path"])
+            return Response(data, mimetype=ctype, headers={"Cache-Control": "public, max-age=86400"})
+        except Exception:
+            log.exception("custom emoji fayli olinmadi")
+            abort(404)
+
     @app.get("/poster/<code>")
     def poster(code):
         m = sv.get_movie_by_code(code)
