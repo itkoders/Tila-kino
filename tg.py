@@ -2,6 +2,7 @@
 """Telegram Bot API uchun yupqa mijoz (faqat `requests`). Token hech qachon xatolik/log matniga tushmaydi."""
 import json
 import logging
+import re
 import time
 
 import requests
@@ -49,37 +50,55 @@ def call(method, _retry=True, **params):
     return j["result"]
 
 
+def _premium_emoji(text):
+    """Configured Telegram custom emoji IDs into HTML custom-emoji entities."""
+    if not isinstance(text, str) or not cfg.custom_emoji_map:
+        return text
+    tokens = sorted(cfg.custom_emoji_map, key=len, reverse=True)
+    pattern = re.compile("|".join(re.escape(token) for token in tokens))
+    return pattern.sub(lambda match: '<tg-emoji emoji-id="' +
+                       cfg.custom_emoji_map[match.group(0)] + '">' +
+                       match.group(0) + '</tg-emoji>', text)
+
+
 def send_message(chat_id, text, reply_markup=None):
+    text = _premium_emoji(text)
     return call("sendMessage", chat_id=chat_id, text=text, parse_mode="HTML", reply_markup=reply_markup,
                 disable_web_page_preview=True)
 
 
 def send_photo(chat_id, photo, caption=None, reply_markup=None):
+    caption = _premium_emoji(caption)
     return call("sendPhoto", chat_id=chat_id, photo=photo, caption=caption, parse_mode="HTML",
                 reply_markup=reply_markup)
 
 
 def send_animation(chat_id, animation, caption=None, reply_markup=None):
     """Yuborilgan GIF/animatsiyani Telegram chatiga yuboradi."""
+    caption = _premium_emoji(caption)
     return call("sendAnimation", chat_id=chat_id, animation=animation, caption=caption, parse_mode="HTML",
                 reply_markup=reply_markup)
 
 def send_video(chat_id, video, caption=None, reply_markup=None, protect=False):
+    caption = _premium_emoji(caption)
     return call("sendVideo", chat_id=chat_id, video=video, caption=caption, parse_mode="HTML",
                 reply_markup=reply_markup, protect_content=True if protect else None, supports_streaming=True)
 
 
 def send_document(chat_id, doc, caption=None, reply_markup=None, protect=False):
+    caption = _premium_emoji(caption)
     return call("sendDocument", chat_id=chat_id, document=doc, caption=caption, parse_mode="HTML",
                 reply_markup=reply_markup, protect_content=True if protect else None)
 
 
 def edit_text(chat_id, message_id, text, reply_markup=None):
+    text = _premium_emoji(text)
     return call("editMessageText", chat_id=chat_id, message_id=message_id, text=text, parse_mode="HTML",
                 reply_markup=reply_markup, disable_web_page_preview=True)
 
 
 def edit_caption(chat_id, message_id, caption, reply_markup=None):
+    caption = _premium_emoji(caption)
     return call("editMessageCaption", chat_id=chat_id, message_id=message_id, caption=caption,
                 parse_mode="HTML", reply_markup=reply_markup)
 
