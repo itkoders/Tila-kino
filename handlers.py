@@ -153,6 +153,22 @@ def on_command(m, u, created, text):
     if cmd == "/cancel":
         sv.clear_state(uid)
         return send(uid, t(lg, "cancelled"), main_menu_for(lg))
+    if cmd == "/emojiids":
+        if not sv.is_admin(uid):
+            return send(uid, "⛔️ Sizda ruxsat yo'q.")
+        entities = [e for e in (m.get("entities") or [])
+                    if e.get("type") == "custom_emoji" and e.get("custom_emoji_id")]
+        if not entities:
+            return send(uid, "💎 Premium emojilarni shu buyruqdan keyin yuboring: <code>/emojiids 🎬 ⭐ 🍿</code>")
+        raw_text = m.get("text") or ""
+        def utf16_slice(value, start, length):
+            data = value.encode("utf-16-le")
+            return data[start * 2:(start + length) * 2].decode("utf-16-le", errors="ignore")
+        lines = []
+        for entity in entities:
+            emoji = utf16_slice(raw_text, entity.get("offset", 0), entity.get("length", 0))
+            lines.append(f"{esc(emoji)} — <code>{entity['custom_emoji_id']}</code>")
+        return send(uid, "💎 <b>Premium emoji ID'lari</b>\n" + "\n".join(lines))
     if cmd == "/setwelcome":
         if not sv.is_admin(uid):
             return send(uid, "⛔️ Sizda ruxsat yo'q.")
