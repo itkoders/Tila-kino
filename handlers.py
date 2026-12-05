@@ -153,22 +153,36 @@ def on_command(m, u, created, text):
     if cmd == "/cancel":
         sv.clear_state(uid)
         return send(uid, t(lg, "cancelled"), main_menu_for(lg))
-    if cmd == "/emojiids":
+    if cmd in ("/emojiids", "/setemoji"):
         if not sv.is_admin(uid):
-            return send(uid, "⛔️ Sizda ruxsat yo'q.")
+            return send(uid, "⛔️ Sizda ruxsat yoq.")
         entities = [e for e in (m.get("entities") or [])
                     if e.get("type") == "custom_emoji" and e.get("custom_emoji_id")]
         if not entities:
-            return send(uid, "💎 Premium emojilarni shu buyruqdan keyin yuboring: <code>/emojiids 🎬 ⭐ 🍿</code>")
+            return send(uid, "💎 Premium emojilarni buyruq bilan bir xabarda yuboring.\\n"
+                             "ID korish: <code>/emojiids</code> · Avtomatik saqlash: <code>/setemoji</code>")
         raw_text = m.get("text") or ""
         def utf16_slice(value, start, length):
             data = value.encode("utf-16-le")
             return data[start * 2:(start + length) * 2].decode("utf-16-le", errors="ignore")
+        mapping = dict(cfg.custom_emoji_map)
         lines = []
         for entity in entities:
             emoji = utf16_slice(raw_text, entity.get("offset", 0), entity.get("length", 0))
-            lines.append(f"{esc(emoji)} — <code>{entity['custom_emoji_id']}</code>")
-        return send(uid, "💎 <b>Premium emoji ID'lari</b>\n" + "\n".join(lines))
+            emoji_id = str(entity["custom_emoji_id"])
+            mapping[emoji] = emoji_id
+            lines.append(f"{esc(emoji)} — <code>{emoji_id}</code>")
+        if cmd == "/setemoji":
+            import json
+            cfg.custom_emoji_map = mapping
+            sv.set_setting("custom_emoji_map", json.dumps(mapping, ensure_ascii=False))
+            return send(uid, "✅ <b>Premium emojilar saqlandi!</b>\\n" +
+                        "\\n".join(lines) + "\\n\\nEndi bot va Mini Appda ishlaydi.")
+        import json
+        ready = json.dumps(mapping, ensure_ascii=False, separators=(",", ":"))
+        return send(uid, "💎 <b>Premium emoji IDlari</b>\\n" + "\\n".join(lines) +
+                    "\\n\\n<b>Render uchun tayyor JSON:</b>\\n<code>" + esc(ready) + "</code>" +
+                    "\\n\\nBir bosqichda saqlash uchun shu emojilarni <code>/setemoji</code> bilan yuboring.")
     if cmd == "/setwelcome":
         if not sv.is_admin(uid):
             return send(uid, "⛔️ Sizda ruxsat yo'q.")
