@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Sozlamalar: barcha sirlar faqat muhit o'zgaruvchilaridan o'qiladi."""
+import json
 import os
 import re
 
@@ -24,6 +25,13 @@ class Settings:
         self.payment_secret = _g("PAYMENT_CALLBACK_SECRET")
         self.animations = _g("ANIMATIONS", "1") not in ("0", "false", "no")
         self.welcome_gif_file_id = _g("WELCOME_GIF_FILE_ID")
+        # JSON: {"🎬":"custom_emoji_id", ...}; empty map keeps normal emoji.
+        try:
+            raw_emoji = json.loads(_g("CUSTOM_EMOJI_MAP", "{}") or "{}")
+            self.custom_emoji_map = {str(k): str(v) for k, v in raw_emoji.items()
+                                    if str(k) and str(v).isdigit()}
+        except (ValueError, TypeError):
+            self.custom_emoji_map = {}
         self.anim_delay = float(_g("ANIM_DELAY", "0.35") or 0.35)
         self.scheduler = _g("ENABLE_SCHEDULER", "1") not in ("0", "false", "no")
         self.tz = "Asia/Tashkent"
