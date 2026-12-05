@@ -210,6 +210,12 @@ def create_app():
         kind = request.args.get("kind") if request.args.get("kind") in ("movie", "series") else None
         if q:
             items, total = sv.search_catalog(q, page, 20)
+            if kind:
+                items = [m for m in items if m["kind"] == kind]
+                # Qidiruvdagi tur filtri sahifalashda ham to'g'ri ishlashi uchun natijani filtrdan keyin hisoblaymiz.
+                all_items, _ = sv.search_catalog(q, 0, 10000)
+                total = sum(1 for m in all_items if m["kind"] == kind)
+                items = [m for m in all_items if m["kind"] == kind][page * 20:(page + 1) * 20]
         else:
             items, total = sv.list_catalog(kind, page, 20)
         return jsonify({"total": total, "page": page, "items": [public_movie(m, with_eps=False) for m in items]})
