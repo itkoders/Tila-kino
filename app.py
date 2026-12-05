@@ -87,8 +87,25 @@ def create_app():
             db.one("SELECT 1 AS x")
         except Exception:
             db_ok = False
+        telegram = {"checked": False, "webhook_registered": False, "webhook_url_matches": False,
+                    "pending_updates": None, "last_error": None}
+        if not cfg.problems():
+            try:
+                info = tg.call("getWebhookInfo")
+                actual_url = (info.get("url") or "").rstrip("/")
+                expected_url = f"{cfg.base_url}/webhook" if cfg.base_url else ""
+                telegram.update({
+                    "checked": True,
+                    "webhook_registered": bool(actual_url),
+                    "webhook_url_matches": bool(expected_url and actual_url == expected_url),
+                    "pending_updates": info.get("pending_update_count", 0),
+                    "last_error": info.get("last_error_message"),
+                })
+            except Exception as exc:
+                # Telegram vaqtincha ishlamasa ham DB holati ko'rsatiladi.
+                telegram["last_error"] = f"Telegram API tekshiruvi bajarilmadi: {type(exc).__name__}"
         body = {"status": "ok" if db_ok else "db_error", "db": db_ok, "bot_configured": not cfg.problems(),
-                "problems": cfg.problems(), "warnings": cfg.warnings()}
+                "telegram": telegram, "problems": cfg.problems(), "warnings": cfg.warnings()}
         return jsonify(body), (200 if db_ok else 503)
 
     # ---------------------------------------------------------------- webhook
