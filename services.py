@@ -539,7 +539,7 @@ def list_catalog(kind=None, page=0, per=8, published_only=True):
     return items, total
 
 
-def search_catalog(text, page=0, per=8):
+def search_catalog(text, page=0, per=8, kind=None):
     text = (text or "").strip()
     if not text:
         return [], 0
@@ -556,6 +556,9 @@ def search_catalog(text, page=0, per=8):
         cond.append("m.id IN (SELECT series_id FROM episodes WHERE season=? AND number=? AND published=1)")
         args += [int(mm.group(1)), int(mm.group(2))]
     where = "WHERE m.published=1 AND (" + " OR ".join(cond) + ")"
+    if kind in ("movie", "series"):
+        where += " AND m.kind=?"
+        args.append(kind)
     total = db.one(f"SELECT COUNT(*) AS c FROM movies m {where}", args)["c"]
     items = db.q(f"SELECT m.* FROM movies m {where} ORDER BY m.created_at DESC, m.id DESC LIMIT ? OFFSET ?",
                  (*args, per, page * per))

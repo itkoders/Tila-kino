@@ -32,7 +32,11 @@ def ikb(rows):
 def main_menu(lg):
     ks = [t(lg, k) for k in MENU_KEYS]
     rows = [ks[0:2], ks[2:4], ks[4:6], ks[6:8], ks[8:9]]
-    return {"keyboard": [[{"text": x} for x in r] for r in rows], "resize_keyboard": True}
+    keyboard = [[{"text": x} for x in r] for r in rows]
+    # Mini App tugmasi faqat ommaviy Render URL mavjud bo'lganda ko'rsatiladi.
+    if cfg.base_url:
+        keyboard.append([{"text": "🌐 Mini App", "web_app": {"url": cfg.base_url + "/"}}])
+    return {"keyboard": keyboard, "resize_keyboard": True}
 
 
 def pager(prefix, page, total, per=PER_PAGE):
