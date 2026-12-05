@@ -159,7 +159,7 @@ def on_command(m, u, created, text):
         entities = [e for e in (m.get("entities") or [])
                     if e.get("type") == "custom_emoji" and e.get("custom_emoji_id")]
         if not entities:
-            return send(uid, "💎 Premium emojilarni buyruq bilan bir xabarda yuboring.\\n"
+            return send(uid, "💎 Premium emojilarni buyruq bilan bir xabarda yuboring.\n"
                              "ID korish: <code>/emojiids</code> · Avtomatik saqlash: <code>/setemoji</code>")
         raw_text = m.get("text") or ""
         def utf16_slice(value, start, length):
@@ -176,13 +176,13 @@ def on_command(m, u, created, text):
             import json
             cfg.custom_emoji_map = mapping
             sv.set_setting("custom_emoji_map", json.dumps(mapping, ensure_ascii=False))
-            return send(uid, "✅ <b>Premium emojilar saqlandi!</b>\\n" +
-                        "\\n".join(lines) + "\\n\\nEndi bot va Mini Appda ishlaydi.")
+            return send(uid, "✅ <b>Premium emojilar saqlandi!</b>\n" +
+                        "\n".join(lines) + "\n\nEndi bot va Mini Appda ishlaydi.")
         import json
         ready = json.dumps(mapping, ensure_ascii=False, separators=(",", ":"))
-        return send(uid, "💎 <b>Premium emoji IDlari</b>\\n" + "\\n".join(lines) +
-                    "\\n\\n<b>Render uchun tayyor JSON:</b>\\n<code>" + esc(ready) + "</code>" +
-                    "\\n\\nBir bosqichda saqlash uchun shu emojilarni <code>/setemoji</code> bilan yuboring.")
+        return send(uid, "💎 <b>Premium emoji IDlari</b>\n" + "\n".join(lines) +
+                    "\n\n<b>Render uchun tayyor JSON:</b>\n<code>" + esc(ready) + "</code>" +
+                    "\n\nBir bosqichda saqlash uchun shu emojilarni <code>/setemoji</code> bilan yuboring.")
     if cmd == "/setwelcome":
         if not sv.is_admin(uid):
             return send(uid, "⛔️ Sizda ruxsat yo'q.")
